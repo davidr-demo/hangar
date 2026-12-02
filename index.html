@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hangar 400 m² en 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: panneau de réglages à gauche, maquette 3D plein cadre à droite ; empilés sur téléphone. */
+  --paper:#eef0f1;      /* fond du panneau, gris béton clair */
+  --card:#ffffff;
+  --ink:#1c2227;        /* graphite */
+  --muted:#5d6870;
+  --line:#d3d8dc;
+  --accent:#b3141c;     /* rouge course */
+  --accent-soft:#fbe9ea;
+  --warn:#9a5b00;
+  --warn-soft:#fff3d6;
+  --good:#17693a;
+  --good-soft:#e2f3e8;
+  --bad:#a3121a;
+  --bad-soft:#fbe4e5;
+  --sky:#dfe5e9;        /* fond de la scène */
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;display:flex}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:30px;font-weight:700;letter-spacing:.01em;line-height:1.05;text-transform:uppercase}
+h2{font-size:15px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+#panel{width:350px;flex:none;overflow-y:auto;padding:20px 18px 28px;display:flex;flex-direction:column;gap:22px;border-right:1px solid var(--line)}
+#panel section{display:flex;flex-direction:column;gap:10px}
+.lede{margin:6px 0 0;color:var(--muted)}
+#stage{flex:1;min-width:0;position:relative;background:var(--sky)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.variants{display:flex;flex-direction:column;gap:8px}
+.variant{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;padding:10px 12px;font:inherit;color:inherit;cursor:pointer}
+.variant:hover{border-color:var(--muted)}
+.variant[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.variant .name{font-weight:600}
+.variant .spec{grid-column:1;color:var(--muted);font-size:13px}
+.variant .count{grid-row:1 / span 2;grid-column:2;font-family:var(--display);font-weight:700;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.variant .count small{display:block;font-family:var(--body);font-weight:500;font-size:11px;color:var(--muted);text-align:right;letter-spacing:.04em}
+.variant .flag{grid-column:1 / -1;margin-top:4px;font-size:12.5px;color:var(--warn);background:var(--warn-soft);border-radius:4px;padding:3px 6px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.field{display:grid;grid-template-columns:78px 1fr 62px;gap:10px;align-items:center}
+.field output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.area{display:flex;justify-content:space-between;align-items:baseline;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.area b{font-family:var(--display);font-size:24px;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip,.view{font:inherit;font-size:13px;font-weight:500;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 11px;cursor:pointer}
+.chip:hover,.view:hover{border-color:var(--ink)}
+.variant .res{grid-column:1;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.money{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.money label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+.money input{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%;font-variant-numeric:tabular-nums}
+.result{border-radius:6px;padding:10px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.result.pos{background:var(--good-soft)}.result.neg{background:var(--bad-soft)}
+.result b{font-family:var(--display);font-size:30px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ledger{margin:0;display:grid;grid-template-columns:1fr auto;gap:5px 12px;font-size:14px}
+.ledger dt{color:var(--muted)}.ledger dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.fine{margin:0;font-size:13px;color:var(--muted)}
+.doornote{margin:0;font-size:14px;color:var(--muted)}
+.doornote.warn{color:var(--warn);background:var(--warn-soft);border-radius:4px;padding:5px 8px}
+input[type=range]:disabled{opacity:.4}
+.chip[aria-pressed="true"],.view[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+#notes{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
+.checks{margin:0;padding-left:18px;color:var(--muted);display:flex;flex-direction:column;gap:5px;font-size:14px}
+.hud{position:absolute;left:14px;right:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+.hud>*{pointer-events:auto}
+.hud.top{top:12px;justify-content:space-between}
+.hud.bottom{bottom:12px}
+.badge{background:var(--ink);color:#fff;border-radius:6px;padding:6px 12px;font-family:var(--display);font-size:22px;font-weight:600;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.badge span{font-family:var(--body);font-size:13px;font-weight:400;opacity:.8;margin-left:8px}
+.views{display:flex;gap:6px;flex-wrap:wrap}
+.hint{background:rgba(255,255,255,.82);border-radius:6px;padding:4px 10px;font-size:13px;color:var(--muted)}
+#fail{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--muted)}
+@media (max-width:820px){
+  body{flex-direction:column}
+  #stage{flex:none;height:58%;order:-1}
+  #panel{width:auto;flex:1;border-right:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<aside id="panel">
+  <header>
+    <h1>Hangar pour voitures de collection</h1>
+    <p class="lede">Quatre implantations pour la même surface. Choisissez-en une, puis ajustez les dimensions réelles après la visite.</p>
+  </header>
+
+  <section aria-labelledby="h-var">
+    <h2 id="h-var">Implantations</h2>
+    <div class="variants" id="variants"></div>
+  </section>
+
+  <section aria-labelledby="h-fin">
+    <h2 id="h-fin">Rentabilité</h2>
+    <div class="field"><label for="price">Prix / place</label><input type="range" id="price" min="50" max="600" step="5" value="200"><output id="priceOut" for="price"></output></div>
+    <div class="field"><label for="occ">Remplissage</label><input type="range" id="occ" min="10" max="100" step="5" value="80"><output id="occOut" for="occ"></output></div>
+    <div class="money">
+      <label for="rent">Loyer mensuel (€)<input type="number" id="rent" min="0" step="50" inputmode="decimal"></label>
+      <label for="other">Autres frais mensuels (€)<input type="number" id="other" min="0" step="50" inputmode="decimal"></label>
+      <label for="liftCost">Coût par pont posé (€)<input type="number" id="liftCost" min="0" step="100" inputmode="decimal"></label>
+      <label for="years">Amortissement (ans)<input type="number" id="years" min="1" max="20" step="1" inputmode="numeric"></label>
+    </div>
+    <div class="result" id="result"><span>Résultat mensuel</span><b id="resultVal"></b></div>
+    <dl class="ledger">
+      <dt>Revenus</dt><dd id="fRev"></dd>
+      <dt>Loyer et frais</dt><dd id="fCost"></dd>
+      <dt id="fLiftLabel">Amortissement des ponts</dt><dd id="fLift"></dd>
+      <dt>Prix d'équilibre par place</dt><dd id="fBreak"></dd>
+      <dt>Places à louer pour couvrir les coûts</dt><dd id="fNeed"></dd>
+    </dl>
+    <p class="fine">Montants mensuels hors TVA. Autres frais : assurance, électricité, alarme, taxes. Le coût des ponts est à 0 tant que vous n'avez pas de devis.</p>
+  </section>
+
+  <section aria-labelledby="h-notes">
+    <h2 id="h-notes">Ce que cela implique</h2>
+    <ul id="notes"></ul>
+  </section>
+
+  <section aria-labelledby="h-door">
+    <h2 id="h-door">Porte</h2>
+    <div class="chips" id="doorWalls">
+      <button class="chip" data-wall="auto" aria-pressed="true">Face à l'allée</button>
+      <button class="chip" data-wall="x0" aria-pressed="false">Mur A</button>
+      <button class="chip" data-wall="z0" aria-pressed="false">Mur B</button>
+      <button class="chip" data-wall="xL" aria-pressed="false">Mur C</button>
+      <button class="chip" data-wall="zW" aria-pressed="false">Mur D</button>
+    </div>
+    <div class="field"><label for="doorPos">Position</label><input type="range" id="doorPos" min="0" max="100" step="1" value="50"><output id="doorPosOut" for="doorPos"></output></div>
+    <div class="field"><label for="doorW">Largeur</label><input type="range" id="doorW" min="2.5" max="6" step="0.1" value="4"><output id="doorWOut" for="doorW"></output></div>
+    <p class="doornote" id="doorNote"></p>
+  </section>
+
+  <section aria-labelledby="h-dim">
+    <h2 id="h-dim">Dimensions du hangar</h2>
+    <div class="field"><label for="len">Longueur</label><input type="range" id="len" min="10" max="50" step="0.5" value="25"><output id="lenOut" for="len"></output></div>
+    <div class="field"><label for="wid">Largeur</label><input type="range" id="wid" min="8" max="40" step="0.5" value="16"><output id="widOut" for="wid"></output></div>
+    <div class="field"><label for="hei">Hauteur libre</label><input type="range" id="hei" min="2.5" max="8" step="0.1" value="5"><output id="heiOut" for="hei"></output></div>
+    <div class="area"><span>Surface au sol</span><b id="area"></b></div>
+    <div class="chips" aria-label="Formes de 400 m²">
+      <button class="chip" data-l="25" data-w="16">25 × 16 m</button>
+      <button class="chip" data-l="20" data-w="20">20 × 20 m</button>
+      <button class="chip" data-l="32" data-w="12.5">32 × 12,5 m</button>
+      <button class="chip" data-l="40" data-w="10">40 × 10 m</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-check">
+    <h2 id="h-check">À mesurer pendant la visite</h2>
+    <ul class="checks">
+      <li>Longueur et largeur intérieures, mur à mur.</li>
+      <li>Hauteur libre sous la charpente ou sous les luminaires, pas sous le faîte.</li>
+      <li>Poteaux intérieurs : chaque poteau peut coûter une ou deux places.</li>
+      <li>Largeur, hauteur et position de la porte, à reporter dans la rubrique Porte.</li>
+      <li>État et épaisseur de la dalle, surtout si vous envisagez des ponts.</li>
+    </ul>
+  </section>
+</aside>
+
+<main id="stage">
+  <div class="hud top">
+    <div class="badge" id="badge"></div>
+    <div class="views">
+      <button class="view" data-view="iso" aria-pressed="true">Vue 3D</button>
+      <button class="view" data-view="top" aria-pressed="false">Vue du dessus</button>
+      <button class="view" data-view="in" aria-pressed="false">Depuis la porte</button>
+    </div>
+  </div>
+  <div class="hud bottom"><div class="hint">Glisser pour tourner · molette ou pincement pour zoomer · clic droit ou deux doigts pour déplacer</div></div>
+  <div id="fail">La maquette 3D n'a pas pu se charger. Rechargez la page ou ouvrez-la dans un autre navigateur.</div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+"use strict";
+/* ---------- Implantations ---------- */
+var CAR = {len: 4.6, wid: 1.95};   // gabarit d'une sportive type 911 / F8 / Huracán
+var MIN_LIFT_HEIGHT = 3.5;
+var VARIANTS = [
+  {id: "confort", name: "Showroom confort", kind: "aisle", slotW: 2.8, slotD: 5.0, aisle: 6.0,
+   notes: ["Chaque voiture sort seule, sans en déplacer une autre.",
+           "80 cm entre deux voitures : on ouvre les portières en grand et on circule à pied.",
+           "Allée de 6 m, confortable même avec une voiture longue et basse."]},
+  {id: "dense", name: "Stationnement dense", kind: "aisle", slotW: 2.5, slotD: 4.9, aisle: 5.0,
+   notes: ["Chaque voiture sort seule, sans en déplacer une autre.",
+           "Environ 50 cm entre deux voitures : il faut ouvrir les portières avec précaution.",
+           "Bon compromis entre capacité et usage régulier des voitures."]},
+  {id: "bloc", name: "Stockage en bloc", kind: "block", slotW: 2.3, slotD: 4.9,
+   notes: ["Pas d'allée : les voitures sont rangées en files, nez vers la porte.",
+           "Pour sortir une voiture du fond, il faut déplacer celles qui sont devant. Des chariots de déplacement sous les roues aident beaucoup.",
+           "Adapté à de l'hivernage ou à des voitures qui roulent peu."]},
+  {id: "ponts", name: "Ponts élévateurs", kind: "aisle", slotW: 2.75, slotD: 5.2, aisle: 5.5, lifts: true,
+   notes: ["Deux voitures par emplacement grâce à des ponts 4 colonnes.",
+           "Pour descendre la voiture du haut, il suffit de sortir celle du bas.",
+           "Demande au moins 3,5 m de hauteur libre et une dalle en bon état. Faites valider la charge par l'installateur."]}
+];
+
+function fitAisle(L, W, v) {
+  var eps = 1e-6, best = null;
+  for (var n = 1; n <= 8; n++) {
+    var r = Math.min(2 * n, Math.floor((W - n * v.aisle + eps) / v.slotD));
+    if (r < 2 * n - 1 || r < 1) break;
+    var rowLen = L - (n > 1 ? v.aisle : 0);
+    var perRow = Math.floor((rowLen + eps) / v.slotW);
+    if (perRow < 1) break;
+    if (!best || r * perRow > best.r * best.perRow) best = {n: n, r: r, perRow: perRow, rowLen: rowLen};
+  }
+  if (!best) return {cars: [], slots: [], aisles: [], zones: [], lifts: [], door: {z: W / 2}, pitch: 0};
+  var left = W - best.r * v.slotD - best.n * v.aisle;
+  var aisleW = v.aisle, zones = [];
+  if (left <= 1.5) { aisleW += left / best.n; left = 0; }
+  var x0 = L - best.rowLen, pitch = best.rowLen / best.perRow;
+  var cars = [], slots = [], aisles = [], lifts = [], z = 0, rowsLeft = best.r, doorZ = null;
+  function row(zc, yaw) {
+    for (var i = 0; i < best.perRow; i++) {
+      var x = x0 + (i + 0.5) * pitch;
+      slots.push({x: x, z: zc, w: pitch, d: v.slotD});
+      cars.push({x: x, z: zc, yaw: yaw, level: 0});
+      if (v.lifts) { lifts.push({x: x, z: zc, yaw: yaw}); cars.push({x: x, z: zc, yaw: yaw, level: 1}); }
+    }
+  }
+  for (var a = 0; a < best.n; a++) {
+    row(z + v.slotD / 2, -Math.PI / 2); z += v.slotD; rowsLeft--;
+    aisles.push({x: L / 2, z: z + aisleW / 2, w: L, d: aisleW, width: aisleW});
+    if (doorZ === null) doorZ = z + aisleW / 2;
+    z += aisleW;
+    if (rowsLeft > 0) { row(z + v.slotD / 2, Math.PI / 2); z += v.slotD; rowsLeft--; }
+  }
+  if (best.n > 1) aisles.push({x: v.aisle / 2, z: z / 2, w: v.aisle, d: z, width: v.aisle, cross: true});
+  if (left > 0) zones.push({x: L / 2, z: z + left / 2, w: L, d: left, width: left});
+  return {cars: cars, slots: slots, aisles: aisles, zones: zones, lifts: lifts, door: {z: doorZ}, pitch: pitch};
+}
+
+function fitBlock(L, W, v) {
+  var eps = 1e-6;
+  var cols = Math.floor((W + eps) / v.slotW), per = Math.floor((L + eps) / v.slotD);
+  var cars = [], slots = [];
+  if (cols > 0 && per > 0) {
+    var pz = W / cols, px = L / per;
+    for (var i = 0; i < cols; i++) for (var j = 0; j < per; j++) {
+      var x = (j + 0.5) * px, z = (i + 0.5) * pz;
+      slots.push({x: x, z: z, w: px, d: pz});
+      cars.push({x: x, z: z, yaw: Math.PI, level: 0});
+    }
+  }
+  return {cars: cars, slots: slots, aisles: [], zones: [], lifts: [], door: {z: W / 2}, pitch: cols ? W / cols : 0};
+}
+
+function swap(lay) {
+  function s(o) { var r = {}; for (var k in o) r[k] = o[k]; r.x = o.z; r.z = o.x; if ("w" in o) { r.w = o.d; r.d = o.w; }
+                  if ("yaw" in o) r.yaw = -Math.PI / 2 - o.yaw; return r; }
+  return {cars: lay.cars.map(s), slots: lay.slots.map(s), aisles: lay.aisles.map(s), zones: lay.zones.map(s),
+          lifts: lay.lifts.map(s), door: {x: lay.door.z}, pitch: lay.pitch};
+}
+
+function layout(L, W, v) {
+  var fit = v.kind === "block" ? fitBlock : fitAisle;
+  var a = fit(L, W, v), b = swap(fit(W, L, v));
+  if (b.cars.length > a.cars.length || (b.cars.length === a.cars.length && W > L)) return b;
+  return a;
+}
+
+/* ---------- Porte déplaçable ---------- */
+function mirror(lay, L, W, axis) {
+  function m(o) { var r = {}; for (var k in o) r[k] = o[k];
+    if (axis === "x") { r.x = L - o.x; if ("yaw" in o) r.yaw = Math.PI - o.yaw; }
+    else { r.z = W - o.z; if ("yaw" in o) r.yaw = -o.yaw; }
+    return r; }
+  return {cars: lay.cars.map(m), slots: lay.slots.map(m), aisles: lay.aisles.map(m), zones: lay.zones.map(m),
+          lifts: lay.lifts.map(m), door: lay.door, pitch: lay.pitch};
+}
+function rectOf(o) { return {x1: o.x - o.w / 2, x2: o.x + o.w / 2, z1: o.z - o.d / 2, z2: o.z + o.d / 2}; }
+function wallLen(wall, L, W) { return wall === "x0" || wall === "xL" ? W : L; }
+function wallBox(wall, L, W, d0, d1, s1, s2) {
+  if (wall === "x0") return {x1: d0, x2: d1, z1: s1, z2: s2};
+  if (wall === "xL") return {x1: L - d1, x2: L - d0, z1: s1, z2: s2};
+  if (wall === "z0") return {x1: s1, x2: s2, z1: d0, z2: d1};
+  return {x1: s1, x2: s2, z1: W - d1, z2: W - d0};
+}
+function toWall(wall, L, W, r) {
+  if (wall === "x0") return {d0: r.x1, d1: r.x2, s1: r.z1, s2: r.z2};
+  if (wall === "xL") return {d0: L - r.x2, d1: L - r.x1, s1: r.z1, s2: r.z2};
+  if (wall === "z0") return {d0: r.z1, d1: r.z2, s1: r.x1, s2: r.x2};
+  return {d0: W - r.z2, d1: W - r.z1, s1: r.x1, s2: r.x2};
+}
+// Passages possibles entre la porte et une allée : tout droit, ou en longeant le mur de la porte.
+function clearOptions(lay, info, L, W, v) {
+  var len = wallLen(info.wall, L, W), depth = info.wall === "x0" || info.wall === "xL" ? L : W;
+  var s1 = Math.max(0, info.c - info.w / 2 - 0.3), s2 = Math.min(len, info.c + info.w / 2 + 0.3);
+  var need = Math.min(2.5, s2 - s1) - 1e-6, opts = [], hit = null;
+  var as = lay.aisles.map(function (a) { return toWall(info.wall, L, W, rectOf(a)); });
+  as.forEach(function (a) { if (Math.min(a.s2, s2) - Math.max(a.s1, s1) >= need && (hit === null || a.d0 < hit)) hit = a.d0; });
+  if (hit !== null) opts.push(hit < 0.01 ? [] : [wallBox(info.wall, L, W, 0, hit, s1, s2)]);
+  as.forEach(function (a) {
+    if (a.d0 > 0.01) return;
+    var t1 = s1, t2 = s2;
+    if (a.s1 >= s2) t2 = a.s1; else if (a.s2 <= s1) t1 = a.s2;
+    opts.push([wallBox(info.wall, L, W, 0, v.aisle, t1, t2)]);
+  });
+  if (!opts.length) opts.push([wallBox(info.wall, L, W, 0, depth, s1, s2)]);
+  return opts;
+}
+function applyClear(lay, rects) {
+  var gone = {}, n = 0;
+  function key(o) { return o.x.toFixed(3) + "," + o.z.toFixed(3); }
+  var slots = lay.slots.filter(function (s) {
+    var r = rectOf(s), hit = rects.some(function (c) {
+      return Math.min(r.x2, c.x2) - Math.max(r.x1, c.x1) > 0.05 && Math.min(r.z2, c.z2) - Math.max(r.z1, c.z1) > 0.05; });
+    if (hit) { gone[key(s)] = 1; n++; }
+    return !hit;
+  });
+  function keep(o) { return !gone[key(o)]; }
+  var extra = rects.map(function (c) { return {x: (c.x1 + c.x2) / 2, z: (c.z1 + c.z2) / 2, w: c.x2 - c.x1, d: c.z2 - c.z1, cross: true}; });
+  return {cars: lay.cars.filter(keep), slots: slots, aisles: lay.aisles.concat(extra), zones: lay.zones,
+          lifts: lay.lifts.filter(keep), pitch: lay.pitch, removed: n};
+}
+// Implantation complète, porte comprise. door = {mode: "auto" | "manual", wall, pos (0..1), w}
+function plan(L, W, v, door) {
+  var lay, wall, len, w, c;
+  if (!door || door.mode !== "manual") {
+    lay = layout(L, W, v); wall = lay.door.z !== undefined ? "x0" : "z0"; len = wallLen(wall, L, W);
+    w = Math.min(door ? door.w : 4, len - 0.5);
+    c = Math.min(Math.max(wall === "x0" ? lay.door.z : lay.door.x, w / 2), len - w / 2);
+    lay.removed = 0; lay.doorInfo = {wall: wall, c: c, w: w, len: len}; return lay;
+  }
+  wall = door.wall; len = wallLen(wall, L, W); w = Math.min(door.w, len - 0.5);
+  c = Math.min(Math.max(door.pos * len, w / 2), len - w / 2);
+  var info = {wall: wall, c: c, w: w, len: len};
+  if (v.kind === "block") {
+    // Les files pointent vers le mur de la porte.
+    if (wall === "x0" || wall === "xL") { lay = fitBlock(L, W, v); if (wall === "xL") lay = mirror(lay, L, W, "x"); }
+    else { lay = swap(fitBlock(W, L, v)); if (wall === "zW") lay = mirror(lay, L, W, "z"); }
+    lay.removed = 0; lay.doorInfo = info; return lay;
+  }
+  var best = null;
+  [fitAisle(L, W, v), swap(fitAisle(W, L, v))].forEach(function (b) {
+    [b, mirror(b, L, W, "x"), mirror(b, L, W, "z")].forEach(function (cand) {
+      clearOptions(cand, info, L, W, v).forEach(function (rects) {
+        var r = applyClear(cand, rects);
+        if (!best || r.cars.length > best.cars.length) best = r;
+      });
+    });
+  });
+  best.doorInfo = info; return best;
+}
+if (typeof module !== "undefined") module.exports = {layout: layout, plan: plan, VARIANTS: VARIANTS};
+</script>
+<script>
+"use strict";
+(function () {
+  var stage = document.getElementById("stage");
+  if (!window.THREE || !THREE.OrbitControls) { document.getElementById("fail").style.display = "flex"; return; }
+
+  var state = {L: 25, W: 16, H: 5, variant: "ponts"};
+  try { var saved = JSON.parse(localStorage.getItem("hangar-etat") || "null"); if (saved && saved.L && saved.W && saved.H) state = saved; } catch (e) {}
+  if (!state.fin) state.fin = {rent: 3500, other: 0, price: 200, occ: 80, lift: 0, years: 5};
+  function euro(n, sign) { var r = Math.round(n); return (sign ? (r < 0 ? "\u2212" : "+") : (r < 0 ? "\u2212" : "")) + fr(Math.abs(r), 0) + " €"; }
+  function finance(lay) {
+    var f = state.fin, n = lay.cars.length, occ = f.occ / 100;
+    var rev = n * occ * f.price, fixed = f.rent + f.other, amort = lay.lifts.length * f.lift / (Math.max(1, f.years) * 12), cost = fixed + amort;
+    return {n: n, rev: rev, fixed: fixed, amort: amort, cost: cost, result: rev - cost,
+            breakEven: n ? cost / (n * occ) : null, need: f.price > 0 ? Math.ceil(cost / f.price - 1e-9) : null};
+  }
+  if (!state.door) state.door = {mode: "auto", wall: "x0", pos: 0.5, w: 4};
+  function fr(n, d) { return n.toLocaleString("fr-BE", {minimumFractionDigits: d || 0, maximumFractionDigits: d === undefined ? 1 : d}); }
+
+  /* ---------- Scène ---------- */
+  var renderer;
+  try { renderer = new THREE.WebGLRenderer({antialias: true}); }
+  catch (e) { document.getElementById("fail").style.display = "flex"; return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.insertBefore(renderer.domElement, stage.firstChild);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xdfe5e9);
+  var camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 3; controls.maxDistance = 160;
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa3a8, 0.85));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.75);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
+  scene.add(sun); scene.add(sun.target);
+
+  var ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({color: 0xcdd5d9}));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.03; scene.add(ground);
+
+  /* ---------- Pièces réutilisées ---------- */
+  var M = {
+    floor: new THREE.MeshStandardMaterial({color: 0xb9bfc3, roughness: 0.9}),
+    aisle: new THREE.MeshStandardMaterial({color: 0xa6adb2, roughness: 0.9}),
+    zone: new THREE.MeshStandardMaterial({color: 0xd9c9a3, roughness: 0.9}),
+    wall: new THREE.MeshStandardMaterial({color: 0xf4f5f5, roughness: 1}),
+    door: new THREE.MeshStandardMaterial({color: 0x3a4248, roughness: 0.7, side: THREE.DoubleSide}),
+    apron: new THREE.MeshLambertMaterial({color: 0x7d868c}),
+    glass: new THREE.MeshStandardMaterial({color: 0x15191c, roughness: 0.15, metalness: 0.6}),
+    tyre: new THREE.MeshStandardMaterial({color: 0x17191b, roughness: 0.85}),
+    steel: new THREE.MeshStandardMaterial({color: 0x4b5a66, roughness: 0.5, metalness: 0.5}),
+    mark: new THREE.LineBasicMaterial({color: 0xffffff}),
+    frame: new THREE.LineBasicMaterial({color: 0x6f7a81})
+  };
+  var PAINTS = [0xb3141c, 0xf2c100, 0x0f4d2e, 0xc9ced2, 0x1b3f8f, 0x1b1d1f, 0xe2681a, 0xf3f3f1, 0x6d1022, 0x2c7fb8]
+    .map(function (c) { return new THREE.MeshStandardMaterial({color: c, roughness: 0.3, metalness: 0.45}); });
+
+  function profile(pts, depth, bevel) {
+    var s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]);
+    var g = new THREE.ExtrudeGeometry(s, {depth: depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2});
+    g.translate(0, 0, -depth / 2); return g;
+  }
+  var G = {
+    body: profile([[-2.26, 0.22], [2.26, 0.22], [2.26, 0.44], [1.1, 0.74], [-1.6, 0.8], [-2.26, 0.86]], 1.87, 0.04),
+    cabin: profile([[1.05, 0.72], [0.25, 1.17], [-0.7, 1.2], [-1.55, 0.78]], 1.5, 0.03),
+    roof: new THREE.BoxGeometry(0.95, 0.05, 1.3),
+    wheel: new THREE.CylinderGeometry(0.34, 0.34, 0.26, 20),
+    post: new THREE.BoxGeometry(0.13, 2.25, 0.13),
+    runway: new THREE.BoxGeometry(4.8, 0.1, 0.52),
+    beam: new THREE.BoxGeometry(0.12, 0.12, 2.6)
+  };
+  G.wheel.rotateX(Math.PI / 2);
+
+  function makeCar(paint) {
+    var g = new THREE.Group();
+    var body = new THREE.Mesh(G.body, paint); body.castShadow = true; g.add(body);
+    g.add(new THREE.Mesh(G.cabin, M.glass));
+    var roof = new THREE.Mesh(G.roof, paint); roof.position.set(-0.22, 1.21, 0); g.add(roof);
+    [[1.45, 0.86], [1.45, -0.86], [-1.45, 0.86], [-1.45, -0.86]].forEach(function (p) {
+      var w = new THREE.Mesh(G.wheel, M.tyre); w.position.set(p[0], 0.34, p[1]); g.add(w);
+    });
+    return g;
+  }
+  function makeLift() {
+    var g = new THREE.Group();
+    [[2.3, 1.24], [2.3, -1.24], [-2.3, 1.24], [-2.3, -1.24]].forEach(function (p) {
+      var m = new THREE.Mesh(G.post, M.steel); m.position.set(p[0], 1.125, p[1]); m.castShadow = true; g.add(m);
+    });
+    [0.75, -0.75].forEach(function (z) { var m = new THREE.Mesh(G.runway, M.steel); m.position.set(0, 1.74, z); m.castShadow = true; g.add(m); });
+    [2.3, -2.3].forEach(function (x) { var m = new THREE.Mesh(G.beam, M.steel); m.position.set(x, 1.66, 0); g.add(m); });
+    return g;
+  }
+  var disposables = [];
+  function label(text, size) {
+    var c = document.createElement("canvas"), ctx = c.getContext("2d"), f = "600 44px Barlow, Arial, sans-serif";
+    ctx.font = f; var w = Math.ceil(ctx.measureText(text).width) + 36; c.width = w; c.height = 68;
+    ctx.fillStyle = "rgba(28,34,39,.9)"; ctx.fillRect(0, 0, w, 68);
+    ctx.font = f; ctx.fillStyle = "#fff"; ctx.textBaseline = "middle"; ctx.fillText(text, 18, 36);
+    var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    var mat = new THREE.SpriteMaterial({map: t, depthTest: false});
+    var s = new THREE.Sprite(mat); s.scale.set(size * w / 68, size, 1); s.renderOrder = 10;
+    disposables.push(t, mat); return s;
+  }
+  function slab(o, mat, y) {
+    var g = new THREE.PlaneGeometry(o.w, o.d); disposables.push(g);
+    var m = new THREE.Mesh(g, mat); m.rotation.x = -Math.PI / 2; m.position.set(o.x, y, o.z); m.receiveShadow = true; return m;
+  }
+
+  /* ---------- Construction ---------- */
+  var root = null, current = null;
+  function build() {
+    if (root) { scene.remove(root); disposables.forEach(function (d) { d.dispose(); }); disposables = []; }
+    var L = state.L, W = state.W, H = state.H;
+    var v = VARIANTS.filter(function (x) { return x.id === state.variant; })[0];
+    var lay = plan(L, W, v, state.door); current = lay; lay.v = v;
+    root = new THREE.Group(); root.position.set(-L / 2, 0, -W / 2); scene.add(root);
+
+    root.add(slab({x: L / 2, z: W / 2, w: L, d: W}, M.floor, 0));
+    lay.aisles.forEach(function (a) {
+      root.add(slab(a, M.aisle, 0.005));
+      if (!a.cross) { var s = label("Allée " + fr(a.width) + " m", 0.6); s.position.set(a.x, 0.5, a.z); root.add(s); }
+    });
+    lay.zones.forEach(function (z) {
+      root.add(slab(z, M.zone, 0.005));
+      var s = label("Zone libre " + fr(z.width) + " m (atelier, rangement)", 0.6); s.position.set(z.x, 0.5, z.z); root.add(s);
+    });
+
+    var pts = [];
+    lay.slots.forEach(function (s) {
+      var x1 = s.x - s.w / 2, x2 = s.x + s.w / 2, z1 = s.z - s.d / 2, z2 = s.z + s.d / 2, y = 0.012;
+      pts.push(x1, y, z1, x2, y, z1, x2, y, z1, x2, y, z2, x2, y, z2, x1, y, z2, x1, y, z2, x1, y, z1);
+    });
+    var mg = new THREE.BufferGeometry(); mg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)); disposables.push(mg);
+    root.add(new THREE.LineSegments(mg, M.mark));
+
+    // Murs visibles seulement de l'intérieur : on voit toujours dans le hangar en tournant autour.
+    [[L, L / 2, 0, 0], [L, L / 2, W, Math.PI], [W, 0, W / 2, Math.PI / 2], [W, L, W / 2, -Math.PI / 2]].forEach(function (w) {
+      var g = new THREE.PlaneGeometry(w[0], H); disposables.push(g);
+      var m = new THREE.Mesh(g, M.wall); m.position.set(w[1], H / 2, w[2]); m.rotation.y = w[3]; root.add(m);
+    });
+    var bg = new THREE.BoxGeometry(L, H, W), eg = new THREE.EdgesGeometry(bg); bg.dispose(); disposables.push(eg);
+    var fl = new THREE.LineSegments(eg, M.frame); fl.position.set(L / 2, H / 2, W / 2); root.add(fl);
+
+    // Porte
+    var di = lay.doorInfo, dw = di.w, dh = Math.min(3.5, H - 0.2);
+    var cfg = {x0: {p: [0.02, di.c], out: [-1, 0], ry: Math.PI / 2}, xL: {p: [L - 0.02, di.c], out: [1, 0], ry: -Math.PI / 2},
+               z0: {p: [di.c, 0.02], out: [0, -1], ry: 0}, zW: {p: [di.c, W - 0.02], out: [0, 1], ry: Math.PI}}[di.wall];
+    var dg = new THREE.PlaneGeometry(dw, dh), ag = new THREE.PlaneGeometry(dw, 3); disposables.push(dg, ag);
+    var door = new THREE.Mesh(dg, M.door), apron = new THREE.Mesh(ag, M.apron), dl = label("Porte " + fr(dw) + " m", 0.6);
+    door.position.set(cfg.p[0], dh / 2, cfg.p[1]); door.rotation.y = cfg.ry;
+    apron.rotation.x = -Math.PI / 2; if (cfg.out[0] !== 0) apron.rotation.z = Math.PI / 2;
+    apron.position.set(cfg.p[0] + cfg.out[0] * 1.5, -0.01, cfg.p[1] + cfg.out[1] * 1.5);
+    dl.position.set(apron.position.x, 0.6, apron.position.z);
+    current.doorWorld = new THREE.Vector3(cfg.p[0] - L / 2, 0, cfg.p[1] - W / 2);
+    current.doorDir = new THREE.Vector3(-cfg.out[0], 0, -cfg.out[1]);
+    root.add(door, apron, dl);
+    [["Mur A", 0, W / 2], ["Mur B", L / 2, 0], ["Mur C", L, W / 2], ["Mur D", L / 2, W]].forEach(function (w) {
+      var s = label(w[0], 0.55); s.position.set(w[1], H + 0.45, w[2]); root.add(s);
+    });
+
+    // Cotes
+    var c1 = label(fr(L) + " m", 0.8); c1.position.set(L / 2, 0.5, W + 1.4); root.add(c1);
+    var c2 = label(fr(W) + " m", 0.8); c2.position.set(L + 1.6, 0.5, W / 2); root.add(c2);
+    var c3 = label("Hauteur " + fr(H) + " m", 0.6); c3.position.set(L, H + 1.2, W); root.add(c3);
+
+    lay.lifts.forEach(function (p) { var l = makeLift(); l.position.set(p.x, 0, p.z); l.rotation.y = p.yaw; root.add(l); });
+    lay.cars.forEach(function (c, i) {
+      var car = makeCar(PAINTS[(i * 7 + (c.level ? 3 : 0)) % PAINTS.length]);
+      car.position.set(c.x, c.level ? 1.8 : 0, c.z); car.rotation.y = c.yaw; root.add(car);
+    });
+
+    var span = Math.max(L, W);
+    sun.position.set(span * 0.5, span * 1.1, span * 0.35); sun.target.position.set(0, 0, 0);
+    var sc = sun.shadow.camera; sc.left = sc.bottom = -span * 0.8; sc.right = sc.top = span * 0.8; sc.near = 1; sc.far = span * 3; sc.updateProjectionMatrix();
+    updatePanel(lay, v);
+  }
+
+  /* ---------- Panneau ---------- */
+  var elVariants = document.getElementById("variants");
+  function updatePanel(lay, v) {
+    var L = state.L, W = state.W, area = L * W;
+    elVariants.innerHTML = "";
+    VARIANTS.forEach(function (x) {
+      var px = plan(L, W, x, state.door), n = px.cars.length, fx = finance(px);
+      var b = document.createElement("button"); b.className = "variant"; b.type = "button";
+      b.setAttribute("aria-pressed", x.id === state.variant ? "true" : "false");
+      var spec = "Place " + fr(x.slotW, 2).replace(/0$/, "") + " × " + fr(x.slotD) + " m" + (x.aisle ? " · allée " + fr(x.aisle) + " m" : " · sans allée");
+      b.innerHTML = '<span class="name"></span><span class="count"></span><span class="spec"></span>';
+      b.children[0].textContent = x.name; b.children[2].textContent = spec;
+      b.children[1].innerHTML = n + "<small>voitures</small>";
+      var rs = document.createElement("span"); rs.className = "res " + (fx.result >= 0 ? "pos" : "neg");
+      rs.textContent = euro(fx.result, true) + " par mois"; b.appendChild(rs);
+      if (x.lifts && state.H < MIN_LIFT_HEIGHT) {
+        var f = document.createElement("span"); f.className = "flag";
+        f.textContent = "Hauteur insuffisante : il faut au moins " + fr(MIN_LIFT_HEIGHT) + " m."; b.appendChild(f);
+      }
+      b.addEventListener("click", function () { state.variant = x.id; save(); build(); });
+      elVariants.appendChild(b);
+    });
+    var notes = document.getElementById("notes"); notes.innerHTML = "";
+    v.notes.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; notes.appendChild(li); });
+    var n = lay.cars.length;
+    document.getElementById("badge").innerHTML = n + " voitures<span>" + (n ? fr(area / n) + " m² par voiture" : "trop petit pour cette implantation") + "</span>";
+    document.getElementById("area").textContent = fr(area, 0) + " m²";
+    document.getElementById("lenOut").textContent = fr(L) + " m";
+    document.getElementById("widOut").textContent = fr(W) + " m";
+    document.getElementById("heiOut").textContent = fr(state.H) + " m";
+    var F = finance(lay), f = state.fin;
+    document.getElementById("priceOut").textContent = fr(f.price, 0) + " €";
+    document.getElementById("occOut").textContent = fr(f.occ, 0) + " %";
+    document.getElementById("result").className = "result " + (F.result >= 0 ? "pos" : "neg");
+    document.getElementById("resultVal").textContent = euro(F.result, true);
+    document.getElementById("resultVal").className = F.result >= 0 ? "pos" : "neg";
+    document.getElementById("fRev").textContent = euro(F.rev) + " (" + fr(F.n * f.occ / 100, 1) + " places louées)";
+    document.getElementById("fCost").textContent = euro(F.fixed);
+    document.getElementById("fLift").textContent = lay.lifts.length ? euro(F.amort) + " (" + lay.lifts.length + " ponts)" : "sans objet";
+    document.getElementById("fBreak").textContent = F.breakEven === null ? "aucune place" : euro(F.breakEven);
+    document.getElementById("fNeed").textContent = F.need === null ? "prix à 0 €" : F.need + " sur " + F.n + (F.need > F.n ? " : impossible à ce prix" : "");
+    var di = lay.doorInfo, manual = state.door.mode === "manual";
+    Array.prototype.forEach.call(document.querySelectorAll("#doorWalls .chip"), function (b) {
+      b.setAttribute("aria-pressed", (manual ? state.door.wall : "auto") === b.dataset.wall ? "true" : "false"); });
+    var dp = document.getElementById("doorPos"); dp.disabled = !manual; dp.value = Math.round(di.c / di.len * 100);
+    document.getElementById("doorPosOut").textContent = fr(di.c) + " m";
+    document.getElementById("doorW").value = state.door.w;
+    document.getElementById("doorWOut").textContent = fr(di.w) + " m";
+    var dn = document.getElementById("doorNote"); dn.className = "doornote" + (lay.removed ? " warn" : "");
+    dn.textContent = !manual ? "Choisissez un mur pour déplacer la porte. Les murs sont étiquetés dans la maquette."
+      : lay.removed ? lay.removed + (lay.removed > 1 ? " emplacements supprimés" : " emplacement supprimé") + " pour dégager le passage entre la porte et l'allée."
+      : v.kind === "block" ? "Les files de voitures pointent vers le mur de la porte."
+      : "La porte donne directement sur l'allée : aucune place perdue.";
+    document.getElementById("len").value = L; document.getElementById("wid").value = W; document.getElementById("hei").value = state.H;
+  }
+  function save() { try { localStorage.setItem("hangar-etat", JSON.stringify(state)); } catch (e) {} }
+  [["len", "L"], ["wid", "W"], ["hei", "H"]].forEach(function (p) {
+    document.getElementById(p[0]).addEventListener("input", function (e) { state[p[1]] = parseFloat(e.target.value); save(); build(); });
+  });
+  [["price", "price"], ["occ", "occ"], ["rent", "rent"], ["other", "other"], ["liftCost", "lift"], ["years", "years"]].forEach(function (p) {
+    var el = document.getElementById(p[0]); el.value = state.fin[p[1]];
+    el.addEventListener("input", function () {
+      var x = parseFloat(el.value); state.fin[p[1]] = isFinite(x) && x >= 0 ? x : 0;
+      save(); if (current) updatePanel(current, current.v);
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#doorWalls .chip"), function (b) {
+    b.addEventListener("click", function () {
+      if (b.dataset.wall === "auto") state.door.mode = "auto";
+      else {
+        var di = current.doorInfo;
+        state.door.pos = di.wall === b.dataset.wall ? di.c / di.len : 0.5;
+        state.door.mode = "manual"; state.door.wall = b.dataset.wall;
+      }
+      save(); build();
+    });
+  });
+  document.getElementById("doorPos").addEventListener("input", function (e) { state.door.pos = parseFloat(e.target.value) / 100; save(); build(); });
+  document.getElementById("doorW").addEventListener("input", function (e) { state.door.w = parseFloat(e.target.value); save(); build(); });
+  Array.prototype.forEach.call(document.querySelectorAll(".chip[data-l]"), function (c) {
+    c.addEventListener("click", function () { state.L = parseFloat(c.dataset.l); state.W = parseFloat(c.dataset.w); save(); build(); setView("iso"); });
+  });
+
+  /* ---------- Vues ---------- */
+  function setView(name) {
+    var L = state.L, W = state.W, span = Math.max(L, W), portrait = camera.aspect < 1 ? 1.6 : 1;
+    if (name === "top") { camera.position.set(0, span * 1.45 * portrait, 0.01); controls.target.set(0, 0, 0); }
+    else if (name === "in") {
+      var p = current.doorWorld.clone().addScaledVector(current.doorDir, 0.6); p.y = 1.7;
+      camera.position.copy(p); controls.target.copy(p).addScaledVector(current.doorDir, 6); controls.target.y = 1.2;
+    } else { camera.position.set(-span * 0.55 * portrait, span * 0.75 * portrait, span * 0.95 * portrait); controls.target.set(0, 0, 0); }
+    controls.update();
+    Array.prototype.forEach.call(document.querySelectorAll(".view"), function (b) { b.setAttribute("aria-pressed", b.dataset.view === name ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".view"), function (b) { b.addEventListener("click", function () { setView(b.dataset.view); }); });
+
+  function resize() {
+    var w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", resize);
+  resize(); build(); setView("iso");
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(build);
+  (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+})();
+</script>
+</body>
+</html>
